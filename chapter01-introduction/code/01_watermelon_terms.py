@@ -114,3 +114,37 @@ def count_hypotheses(values: Dict[str, List[str]], attrs: Sequence[str] = HYP_AT
     """
     hyps = enumerate_hypotheses(values, attrs)
     return len({h for h in hyps if len(h) == len(attrs)})
+
+
+if __name__ == "__main__":
+    describe_terms()
+
+    X, _ = load_watermelon_3()
+    values = attribute_values(X)
+
+    print()
+    print("=" * 66)
+    print("1.2 假设空间：只用 色泽 / 根蒂 / 敲声 三个属性")
+    print("=" * 66)
+    prod = 1
+    for name in HYP_ATTRS:
+        m = len(values[name])
+        prod *= m + 1
+        print("  %s: %d 个取值 %s，再加通配 * → %d 种" % (name, m, values[name], m + 1))
+    print("  连乘 = %d，再加 ∅ 假设 → %d（书上说的 65）" % (prod, prod + 1))
+
+    n = count_hypotheses(values)
+    print("  count_hypotheses 统计结果 = %d" % n)
+    assert n == 65, "假设空间大小对不上：%d != 65" % n
+    print("  与书上一致")
+
+    print()
+    print("=" * 66)
+    print("如果把 6 个离散属性全用上，规模会涨到多少")
+    print("=" * 66)
+    prod6 = 1
+    for name in DISCRETE_ATTRS:
+        prod6 *= len(values[name]) + 1
+    factors = " × ".join("%d" % (len(values[name]) + 1) for name in DISCRETE_ATTRS)
+    print("  %s + 1 = %d" % (factors, prod6 + 1))
+    print("  结论：假设空间随属性个数指数膨胀，全枚举只能用于教科书上的玩具问题")
