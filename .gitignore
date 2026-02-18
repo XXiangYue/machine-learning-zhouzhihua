@@ -1,0 +1,47 @@
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# ---- 测试 / 类型检查 / 格式化缓存 ----
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# ---- 编辑器与系统 ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 数据（仓库里不放数据集，代码里硬编码或现场合成）----
+data/
+datasets/
+*.csv
+*.tsv
+*.npy
+*.npz
+*.pkl
+*.joblib
+*.h5
+*.mat
+
+# ---- 模型权重与输出 ----
+*.pt
+*.pth
+*.onnx
+outputs/
+figures/
+*.log
