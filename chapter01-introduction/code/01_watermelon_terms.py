@@ -88,3 +88,29 @@ def describe_terms() -> None:
         print("  属性 %s 的取值域: %s" % (name, values[name]))
     print("正例数量        : %d（好瓜）" % y.count("是"))
     print("反例数量        : %d（坏瓜）" % y.count("否"))
+
+
+def enumerate_hypotheses(
+    values: Dict[str, List[str]],
+    attrs: Sequence[str] = HYP_ATTRS,
+    with_empty: bool = True,
+) -> List[Tuple[str, ...]]:
+    """枚举 attrs 上的全部假设：每个属性取「通配 *」或一个具体取值。
+
+    书的例子用 色泽/根蒂/敲声 三个属性，每个 3 个取值，加通配符就是
+    4*4*4 = 64 个假设；再把「好瓜根本不存在」的 ∅ 加进去，得到 65。
+    """
+    pools = [[ANY] + list(values[name]) for name in attrs]
+    hyps = [tuple(combo) for combo in itertools.product(*pools)]
+    if with_empty:
+        hyps.append((EMPTY,))
+    return hyps
+
+
+def count_hypotheses(values: Dict[str, List[str]], attrs: Sequence[str] = HYP_ATTRS) -> int:
+    """统计假设空间的大小（集合去重之后）。
+
+    注意 ∅ 假设只有一个，而且它和任何具体假设都不重复。
+    """
+    hyps = enumerate_hypotheses(values, attrs)
+    return len({h for h in hyps if len(h) == len(attrs)})
