@@ -56,3 +56,90 @@ def consistent(h: Tuple[str, ...], data: Sequence[Tuple]) -> bool:
         if covers(h, x) != (y == "是"):
             return False
     return True
+
+
+def version_space(data: Sequence[Tuple]) -> List[Tuple[str, ...]]:
+    """暴力枚举：把假设空间里与训练集一致的假设全挑出来。"""
+    dom = domain(data)
+    pools = [[ANY] + dom[name] for name in ATTRS]
+    return [h for h in itertools.product(*pools) if consistent(h, data)]
+
+
+def more_general(h1: Tuple[str, ...], h2: Tuple[str, ...]) -> bool:
+    """h1 是否至少和 h2 一样一般，即 h1 覆盖的样本集合包含 h2 的。"""
+    if EMPTY in h2:
+        return True             # ∅ 什么都不覆盖，任何假设都比它一般
+    if EMPTY in h1:
+        return False
+    for a, b in zip(h1, h2):
+        if a == ANY:
+            continue
+        if a != b:
+            return False        # h1 在某个属性上更紧，不可能更一般
+    return True
+
+
+def boundary(vs: Sequence[Tuple[str, ...]]) -> Tuple[List, List]:
+    """从版本空间里挑出两个边界：S（极大特殊）和 G（极大一般）。"""
+    S = [h for h in vs if not any(o != h and more_general(h, o) for o in vs)]
+    G = [h for h in vs if not any(o != h and more_general(o, h) for o in vs)]
+    return S, G
+
+
+def minimal_generalizations(s: Tuple[str, ...], x: Tuple[str, ...]) -> List[Tuple[str, ...]]:
+    """把 s 一般化到刚好覆盖 x：∅ 位置填上 x 的取值，冲突位置放宽成 *。"""
+    h = list(s)
+    for i, (sv, xv) in enumerate(zip(s, x)):
+        if sv == EMPTY:
+            h[i] = xv
+        elif sv != ANY and sv != xv:
+            h[i] = ANY
+    return [tuple(h)]
+
+
+def minimal_specializations(
+    g: Tuple[str, ...], x: Tuple[str, ...], dom: Dict[str, List[str]]
+) -> List[Tuple[str, ...]]:
+    """把 g 特殊化到刚好不覆盖 x：把某个 * 换成不等于 x 取值的那个值。"""
+    out = []
+    for i, gv in enumerate(g):
+        if gv != ANY:
+            continue
+        for v in dom[ATTRS[i]]:
+            if v == x[i]:
+                continue
+            h = list(g)
+            h[i] = v
+            out.append(tuple(h))
+    return out
+
+
+def candidate_elimination(data: Sequence[Tuple]) -> Tuple[List, List]:
+    """候选消除：逐个读样本，只维护 S、G 两个边界，不枚举假设空间。"""
+    dom = domain(data)
+    S: List[Tuple[str, ...]] = [tuple([EMPTY] * len(ATTRS))]
+    G: List[Tuple[str, ...]] = [tuple([ANY] * len(ATTRS))]
+    for row in data:
+        x = tuple(row[1:4])
+        if row[4] == "是":
+            G = [g for g in G if covers(g, x)]
+            fresh = []
+            for s in S:
+                if covers(s, x):
+                    fresh.append(s)
+                else:
+                    fresh.extend(minimal_generalizations(s, x))
+            S = [s for s in fresh if not any(o != s and more_general(s, o) for o in fresh)]
+        else:
+            S = [s for s in S if not covers(s, x)]
+            fresh_g = []
+            for g in G:
+                if not covers(g, x):
+                    fresh_g.append(g)
+                else:
+                    fresh_g.extend(minimal_specializations(g, x, dom))
+            G = [g for g in fresh_g if not any(o != g and more_general(o, g) for o in fresh_g)]
+        # 两个边界必须互相夹住：G 里不能有比所有 S 还特殊的，反之亦然
+        G = [g for g in G if any(more_general(g, s) for s in S)]
+        S = [s for s in S if any(more_general(g, s) for g in G)]
+    return S, G
