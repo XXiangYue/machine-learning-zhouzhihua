@@ -85,3 +85,29 @@ def loo_compare() -> Tuple[float, float, int]:
             e_prior.append(bool(prior_predict(f, tr, te)[0] != f[t]))
             e_knn.append(bool(knn_predict(X[tr], f[tr], X[t]) != f[t]))
     return float(np.mean(e_prior)), float(np.mean(e_knn)), len(e_prior)
+
+
+if __name__ == "__main__":
+    print("=" * 66)
+    print("实验 1：在全部 256 个目标函数上看 NFL")
+    print("=" * 66)
+    e_nn = np.array([err_knn(f) for f in TARGETS])
+    e_const = np.array([err_const(f) for f in TARGETS])
+    print(f"  目标函数个数        : {len(TARGETS)}")
+    print(f"  1-NN    平均错误率  : {e_nn.mean():.4f}")
+    print(f"  常数    平均错误率  : {e_const.mean():.4f}")
+    print(f"  1-NN 更好 / 持平 / 更差: "
+          f"{(e_nn < e_const).sum()} / {(e_nn == e_const).sum()} / {(e_nn > e_const).sum()}")
+    print("  两个数字精确相等不是巧合：把某个 f 在测试点上的标记全部取反得到 f'，")
+    print("  f 与 f' 的测试误差加起来正好是 1，所以平均值必然停在 0.5。")
+
+    print()
+    print("=" * 66)
+    print("实验 2：把概念族限制成 27 个合取式，留一法")
+    print("=" * 66)
+    e_prior, e_knn2, runs = loo_compare()
+    print(f"  运行次数            : {runs}（27 个概念 × 8 个留出点）")
+    print(f"  合取式偏好          : {e_prior:.4f}")
+    print(f"  1-NN                : {e_knn2:.4f}")
+    print("  同一批数据、同一套评估协议，只因为归纳偏好不同，错误率差了一截。")
+    print("  这就是 NFL 的另一半：先验一旦成立，偏好立刻决定成败。")
