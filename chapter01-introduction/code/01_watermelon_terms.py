@@ -90,6 +90,7 @@ def describe_terms() -> None:
     print("反例数量        : %d（坏瓜）" % y.count("否"))
 
 
+
 def enumerate_hypotheses(
     values: Dict[str, List[str]],
     attrs: Sequence[str] = HYP_ATTRS,
@@ -110,10 +111,13 @@ def enumerate_hypotheses(
 def count_hypotheses(values: Dict[str, List[str]], attrs: Sequence[str] = HYP_ATTRS) -> int:
     """统计假设空间的大小（集合去重之后）。
 
-    注意 ∅ 假设只有一个，而且它和任何具体假设都不重复。
+    ∅ 假设也算一个。之前这里多了一句 len(h) == len(attrs) 的过滤，
+    本意是「只保留格式正确的假设」，结果把长度 1 的 ∅ 当成坏数据丢掉了，
+    于是统计值恒为 64。∅ 只有一个，去重只需要 len(set(hyps))。
     """
     hyps = enumerate_hypotheses(values, attrs)
-    return len({h for h in hyps if len(h) == len(attrs)})
+    return len(set(hyps))
+
 
 
 if __name__ == "__main__":
