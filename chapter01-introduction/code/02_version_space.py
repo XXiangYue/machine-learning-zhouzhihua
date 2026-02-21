@@ -143,3 +143,37 @@ def candidate_elimination(data: Sequence[Tuple]) -> Tuple[List, List]:
         G = [g for g in G if any(more_general(g, s) for s in S)]
         S = [s for s in S if any(more_general(g, s) for g in G)]
     return S, G
+
+
+if __name__ == "__main__":
+    vs = version_space(WATERMELON_1)
+    S, G = boundary(vs)
+    S_ce, G_ce = candidate_elimination(WATERMELON_1)
+
+    print("=" * 66)
+    print("表 1.1 的版本空间（暴力枚举全部 64 个假设）")
+    print("=" * 66)
+    for h in sorted(vs):
+        print("   " + " ∧ ".join(f"{n}={v}" for n, v in zip(ATTRS, h)))
+    print(f"  共 {len(vs)} 个假设")
+
+    print()
+    print(f"S（极大特殊边界）{len(S)} 个:")
+    for h in S:
+        print("   " + " ∧ ".join(f"{n}={v}" for n, v in zip(ATTRS, h)))
+    print(f"G（极大一般边界）{len(G)} 个:")
+    for h in G:
+        print("   " + " ∧ ".join(f"{n}={v}" for n, v in zip(ATTRS, h)))
+    print(f"  S ∪ G = {len(set(S) | set(G))} 个，本例恰好等于整个版本空间")
+
+    print()
+    print("候选消除（只维护 S/G，不枚举）:")
+    print(f"  增量跑出来的 S ∪ G = {len(set(S_ce) | set(G_ce))} 个")
+    assert set(S_ce) | set(G_ce) == set(vs), "候选消除与暴力枚举结果不一致"
+    print("  与暴力枚举一致")
+
+    print()
+    print("为什么 (青绿, *, *) 不在版本空间里:")
+    print(f"  它会把 3 号样例 {WATERMELON_1[2][1:4]} 判成好瓜，")
+    print(f"  而 3 号的真实标记是「{WATERMELON_1[2][4]}」，于是与训练集不一致。")
+    print("  判据是「对全部样本的预测」，不是「和某个正例长得像」。")
