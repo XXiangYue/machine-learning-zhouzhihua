@@ -45,3 +45,43 @@ def err_const(f: np.ndarray) -> float:
     """无偏好算法：训练集里的多数类说了算，对所有测试点都给这个类。"""
     pred = int(f[TRAIN].mean() > 0.5)
     return float((pred != f[TEST]).mean())
+
+
+def conj_family() -> np.ndarray:
+    """3 个二值变量上的合取式：每个变量取「正文字 / 负文字 / 不出现」，共 27 个。"""
+    rows: List[np.ndarray] = []
+    for spec in itertools.product([0, 1, 2], repeat=3):
+        f = np.ones(N, dtype=int)
+        for i, s in enumerate(spec):
+            if s == 1:
+                f = f & (X[:, i] == 1)
+            elif s == 2:
+                f = f & (X[:, i] == 0)
+        rows.append(f)
+    return np.array(rows)
+
+
+CONJ = conj_family()
+
+
+def prior_predict(f: np.ndarray, train_idx: np.ndarray, test_idx: np.ndarray) -> np.ndarray:
+    """带「合取式」偏好的算法：在所有与训练集一致的合取式上投票。"""
+    ytr = f[train_idx]
+    ok = [c for c in CONJ if all(c[i] == ytr[j] for j, i in enumerate(train_idx))]
+    if not ok:
+        return np.full(len(test_idx), int(ytr.mean() > 0.5))
+    votes = np.array([c[test_idx] for c in ok]).mean(axis=0)
+    return (votes > 0.5).astype(int)
+
+
+def loo_compare() -> Tuple[float, float, int]:
+    """对 27 个合取式各做一遍留一法，返回两个算法的平均错误率。"""
+    e_prior: List[bool] = []
+    e_knn: List[bool] = []
+    for f in CONJ:
+        for t in range(N):
+            tr = np.array([i for i in range(N) if i != t])
+            te = np.array([t])
+            e_prior.append(bool(prior_predict(f, tr, te)[0] != f[t]))
+            e_knn.append(bool(knn_predict(X[tr], f[tr], X[t]) != f[t]))
+    return float(np.mean(e_prior)), float(np.mean(e_knn)), len(e_prior)
