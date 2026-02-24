@@ -71,3 +71,36 @@ class KNN:
 
     def score(self, X, y) -> float:
         return float((self.predict(X) == np.asarray(y)).mean())
+
+
+def stratified_split(
+    y: Sequence[int], test_size: float = 0.3, seed: int = 0
+) -> Tuple[np.ndarray, np.ndarray]:
+    """分层留出：每个类里各抽 test_size 比例做测试集。
+
+    不分层的话，小样本时可能出现某一类在测试集里一个都没有，
+    准确率的分母全是另一类，指标直接失去意义。
+    """
+    rng = np.random.default_rng(seed)
+    y = np.asarray(y)
+    test_idx: List[int] = []
+    for c in np.unique(y):
+        idx = np.where(y == c)[0]
+        rng.shuffle(idx)
+        n_test = max(1, int(round(len(idx) * test_size)))
+        test_idx.extend(idx[:n_test].tolist())
+    test_idx = np.array(sorted(test_idx))
+    train_idx = np.setdiff1d(np.arange(len(y)), test_idx)
+    return train_idx, test_idx
+
+
+def hold_out_eval(
+    X, y, model_factory: Callable, test_size: float = 0.3, repeats: int = 10
+) -> Tuple[float, float, List[float]]:
+    """重复留出法：换 repeats 个随机种子各划分一次，返回 (均值, 标准差, 各次结果)。"""
+    accs: List[float] = []
+    for r in range(repeats):
+        tr, te = stratified_split(y, test_size, seed=r)
+        model = model_factory().fit(X[tr], y[tr])
+        accs.append(model.score(X[te], y[te]))
+    return float(np.mean(accs)), float(np.std(accs)), accs
