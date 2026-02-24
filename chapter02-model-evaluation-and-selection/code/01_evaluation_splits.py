@@ -104,3 +104,71 @@ def hold_out_eval(
         model = model_factory().fit(X[tr], y[tr])
         accs.append(model.score(X[te], y[te]))
     return float(np.mean(accs)), float(np.std(accs)), accs
+
+
+def k_fold_indices(y, k: int = 5, seed: int = 0, stratify: bool = True) -> List[Tuple]:
+    """生成 k 折的 (train_idx, test_idx) 列表。
+
+    分层必须在每一折内部做：先按类别取索引、打乱、再轮转分配到各折。
+    我第一版是先按类别排序再切块，比例虽然对，但同一折里的样本全来自同一段。
+    """
+    rng = np.random.default_rng(seed)
+    y = np.asarray(y)
+    folds: List[List[int]] = [[] for _ in range(k)]
+    if stratify:
+        for c in np.unique(y):
+            idx = np.where(y == c)[0]
+            rng.shuffle(idx)
+            for j, i in enumerate(idx):
+                folds[j % k].append(int(i))
+    else:
+        idx = rng.permutation(len(y))
+        for j, i in enumerate(idx):
+            folds[j % k].append(int(i))
+    out: List[Tuple] = []
+    for j in range(k):
+        te = np.array(sorted(folds[j]))
+        tr = np.setdiff1d(np.arange(len(y)), te)
+        out.append((tr, te))
+    return out
+
+
+def cross_validate(
+    X, y, model_factory: Callable, k: int = 5, seed: int = 0
+) -> Tuple[float, float, List[float]]:
+    """k 折交叉验证，返回 (均值, 标准差, 每一折的准确率)。"""
+    accs: List[float] = []
+    for tr, te in k_fold_indices(y, k, seed):
+        model = model_factory().fit(X[tr], y[tr])
+        accs.append(model.score(X[te], y[te]))
+    return float(np.mean(accs)), float(np.std(accs)), accs
+
+
+def leave_one_out(X, y, model_factory: Callable) -> float:
+    """留一法：n 个样本训练 n 次。n=200 时还能忍，n=10000 就别这么干了。"""
+    n = len(y)
+    correct = 0
+    for i in range(n):
+        mask = np.arange(n) != i
+        model = model_factory().fit(X[mask], y[mask])
+        correct += int(model.predict(X[i : i + 1])[0] == np.asarray(y)[i])
+    return correct / n
+
+
+def bootstrap_eval(
+    X, y, model_factory: Callable, B: int = 200, seed: int = 0
+) -> Tuple[float, float, float, int]:
+    """自助法：有放回抽 n 个样本训练，用没被抽到的（约 36.8%）当测试集。"""
+    rng = np.random.default_rng(seed)
+    n = len(y)
+    accs: List[float] = []
+    oob_fracs: List[float] = []
+    for _ in range(B):
+        idx = rng.integers(0, n, size=n)
+        oob = np.setdiff1d(np.arange(n), idx)
+        if len(oob) == 0:
+            continue
+        model = model_factory().fit(X[idx], y[idx])
+        accs.append(model.score(X[oob], y[oob]))
+        oob_fracs.append(len(oob) / n)
+    return float(np.mean(accs)), float(np.std(accs)), float(np.mean(oob_fracs)), len(accs)
